@@ -8,8 +8,8 @@ use Throwable;
 use System\Models\File as SystemFile;
 
 /**
- * file.getWidth() and file.getHeight(): the image's size, null when the file is missing or broken. The core's
- * file.width and file.height throw then, which breaks the whole page
+ * file.getWidth() and file.getHeight(): the image's size, null when the file is missing
+ * or broken. The core's file.width and file.height throw then, which breaks the whole page
  */
 class SystemFileHandler
 {

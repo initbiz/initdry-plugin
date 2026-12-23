@@ -71,3 +71,5 @@
     - "Allow composer/installers 2 in plugin stub"
 1.17.0:
     - "File getWidth() and getHeight(): null instead of an exception for a missing image"
+1.18.0:
+    - "No session cookie on pages of visitors without a session (INITDRY_DROP_GUEST_COOKIE)"
