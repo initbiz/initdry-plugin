@@ -41,6 +41,9 @@ class Plugin extends PluginBase
     {
         Event::subscribe(\Initbiz\InitDry\EventHandlers\RainlabUser2CompatibilityHandler::class);
         Event::subscribe(\Initbiz\InitDry\EventHandlers\SystemFileHandler::class);
+
+        $this->app->make(\Illuminate\Contracts\Http\Kernel::class)
+            ->pushMiddleware(\Initbiz\InitDry\Classes\DropGuestSessionCookie::class);
     }
 
     public function registerMarkupTags()
