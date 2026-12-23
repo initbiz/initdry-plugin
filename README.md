@@ -70,3 +70,10 @@ Class with string helpers.
             string 	$encoding encoding
         Returns:
             string — First letter uppercased string
+
+## Image size of a file
+
+`System\Models\File` gets `getWidth()` and `getHeight()`: the image's size, or `null` when the file is missing,
+broken or not an image. The core's `file.width` and `file.height` throw then and break the whole page:
+
+    <img src="{{ file.getPath() }}" width="{{ file.getWidth() }}" height="{{ file.getHeight() }}">

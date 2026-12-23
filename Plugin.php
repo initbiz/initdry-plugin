@@ -40,6 +40,7 @@ class Plugin extends PluginBase
     public function boot()
     {
         Event::subscribe(\Initbiz\InitDry\EventHandlers\RainlabUser2CompatibilityHandler::class);
+        Event::subscribe(\Initbiz\InitDry\EventHandlers\SystemFileHandler::class);
     }
 
     public function registerMarkupTags()

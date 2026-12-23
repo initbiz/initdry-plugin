@@ -69,3 +69,5 @@
     - "Update plugin stubs to PHPUnit 12 with the array mailer and the install-plugin-from-branch CI component"
 1.16.3:
     - "Allow composer/installers 2 in plugin stub"
+1.17.0:
+    - "File getWidth() and getHeight(): null instead of an exception for a missing image"
