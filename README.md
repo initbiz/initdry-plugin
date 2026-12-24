@@ -77,45 +77,53 @@ Class with string helpers.
 the file is missing, broken or not an image. The core's `file.width` and `file.height`
 throw then and break the whole page:
 
+```twig
     <img src="{{ file.getPath() }}" width="{{ file.getWidth() }}" height="{{ file.getHeight() }}">
+```
 
-## No session cookie on pages of visitors without a session
+## Caching pages in Cloudflare
 
-With `INITDRY_DROP_GUEST_COOKIE=true` a GET page of a visitor without a session cookie goes
-out without the session cookie and with `Cache-Control: public, max-age=0, s-maxage=600`
-(`INITDRY_GUEST_MAX_AGE`), so a CDN such as Cloudflare can cache it, unless the page stored
-something in the session or prints the session's CSRF token (a form).
+Cloudflare can cache the pages of visitors without a session and serve them without asking the
+server. It doesn't cache responses that set a cookie, and Laravel sets the session cookie on
+every response. InitDry leaves it out where the session isn't needed.
 
-The CDN has to skip its cache for requests that carry the session cookie (`october_session`
-by default).
+### Step 1: the `.env`
 
-### What differs per visitor loads after the page
+```bash
+INITDRY_DROP_GUEST_COOKIE=true
+INITDRY_GUEST_MAX_AGE=600
+```
 
-The cached page is the same for everyone, so whatever depends on the visitor or their
-session goes into a lazy AJAX partial:
+A visitor's first GET request then gets no cookie back and may be cached for
+`INITDRY_GUEST_MAX_AGE` seconds, unless the page stored something in the session (a flash
+message, a cart, from any plugin) or prints the CSRF token (a form): those keep the cookie and
+stay out of the cache. Laravel's own `_token`, `_previous` and `_flash` keys don't count.
+`redirect()->back()` still works through the `Referer` header.
 
-    {% ajaxPartial 'partial-name' lazy %}
+> **Important**: Don't key anything by `Session::getId()` alone: without a write to the session
+> the visitor gets a new ID on every request. Store the data with `Session::put()`.
 
-The page prints an empty placeholder and the framework (`{% framework extras %}`) requests
-the partial right after the load. The request runs the page with its components, so the
-partial sees them like any other, and it starts the session as usual. Scripts in the partial
-run when it arrives, after the page's load events. AJAX requests are protected by their
-header, not by the CSRF token, so the partial needs no token in the page.
+If you have something that differs per visitor, put it into a lazy partial, loaded by
+`{% framework extras %}` after the page (AJAX needs no CSRF token):
 
-### Cloudflare
+```twig
+{% ajaxPartial 'partial-name' lazy %}
+```
+
+### Step 2: the Cloudflare rule
 
 One [cache rule](https://developers.cloudflare.com/cache/how-to/cache-rules/) (any plan,
-Caching → Cache Rules) lets the site decide what gets cached:
+Caching → Cache Rules), with `backend.uri` in place of `/admin` when it differs:
 
-- expression (use the `backend.uri` path instead of `/admin` when it differs):
+- expression:
 
-          (http.host eq "example.com"
-           and not http.cookie contains "october_session"
-           and not starts_with(http.request.uri.path, "/admin"))
+    ```
+    (http.host eq "example.com"
+     and not http.cookie contains "october_session"
+     and not starts_with(http.request.uri.path, "/admin"))
+    ```
 
 - Cache eligibility: Eligible for cache;
 - Edge TTL: Use cache-control header if present, bypass cache if not.
 
-Cloudflare then keeps only the pages sent as `public, s-maxage=…` and passes the rest
-(`private`, `Set-Cookie`, no header) to the server. Changes show up after
-`INITDRY_GUEST_MAX_AGE` seconds, sooner with Caching → Configuration → Purge Everything.
+Changes show up after `INITDRY_GUEST_MAX_AGE` seconds, at once with Purge Everything.
