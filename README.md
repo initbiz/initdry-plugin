@@ -85,23 +85,25 @@ throw then and break the whole page:
 
 Cloudflare can cache the pages of visitors without a session and serve them without asking the
 server. It doesn't cache responses that set a cookie, and Laravel sets the session cookie on
-every response. InitDry leaves it out where the session isn't needed.
+every response. InitDry leaves it out where the session isn't needed:
 
-### Step 1: the `.env`
+- a visitor gets the session cookie only when something is saved in their session (a flash
+  message, a cart), the page has a form with the CSRF token or a form is sent without AJAX;
+- pages without the cookie can be cached for `INITDRY_GUEST_MAX_AGE` seconds (600 by default);
+- when the session is empty again, the cookie is removed on the visitor's next page;
+- `redirect()->back()` still works, through the `Referer` header.
 
-```bash
-INITDRY_DROP_GUEST_COOKIE=true
-INITDRY_GUEST_MAX_AGE=600
-```
-
-A visitor's first GET request then gets no cookie back and may be cached for
-`INITDRY_GUEST_MAX_AGE` seconds, unless the page stored something in the session (a flash
-message, a cart, from any plugin) or prints the CSRF token (a form): those keep the cookie and
-stay out of the cache. Laravel's own `_token`, `_previous` and `_flash` keys don't count.
-`redirect()->back()` still works through the `Referer` header.
+Laravel's own session keys `_token`, `_previous` and `_flash` don't count as saved
+(`ignored_session_keys`).
 
 > **Important**: Don't key anything by `Session::getId()` alone: without a write to the session
 > the visitor gets a new ID on every request. Store the data with `Session::put()`.
+
+### Step 1: turn it on
+
+```bash
+INITDRY_DROP_GUEST_COOKIE=true
+```
 
 If you have something that differs per visitor, put it into a lazy partial, loaded by
 `{% framework extras %}` after the page (AJAX needs no CSRF token):
@@ -124,6 +126,7 @@ Caching → Cache Rules), with `backend.uri` in place of `/admin` when it differ
     ```
 
 - Cache eligibility: Eligible for cache;
-- Edge TTL: Use cache-control header if present, bypass cache if not.
+- Edge TTL: Use cache-control header if present, bypass cache if not;
+- Browser TTL: Respect origin TTL (Bypass cache adds `no-store` to every cached response).
 
 Changes show up after `INITDRY_GUEST_MAX_AGE` seconds, at once with Purge Everything.

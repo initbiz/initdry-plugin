@@ -39,11 +39,27 @@ class DropGuestSessionCookieTest extends PluginTestCase
         $this->assertNotEmpty($this->handle(Request::create('/'))->headers->getCookies());
     }
 
-    public function testVisitorWithSessionIsLeftAlone(): void
+    public function testVisitorWithSessionDataKeepsTheCookie(): void
+    {
+        Session::put('cart', [1]);
+        $request = Request::create('/', 'GET', [], [Config::get('session.cookie') => 'abc']);
+
+        $cookies = $this->handle($request)->headers->getCookies();
+
+        $this->assertNotEmpty($cookies);
+        $this->assertFalse($cookies[0]->isCleared());
+    }
+
+    public function testVisitorWithEmptySessionLosesTheCookieButStaysPrivate(): void
     {
         $request = Request::create('/', 'GET', [], [Config::get('session.cookie') => 'abc']);
 
-        $this->assertNotEmpty($this->handle($request)->headers->getCookies());
+        $response = $this->handle($request);
+        $cookies = $response->headers->getCookies();
+
+        $this->assertCount(1, $cookies);
+        $this->assertTrue($cookies[0]->isCleared());
+        $this->assertStringNotContainsString('public', (string) $response->headers->get('Cache-Control'));
     }
 
     public function testSessionWithDataKeepsItsCookie(): void
@@ -70,10 +86,57 @@ class DropGuestSessionCookieTest extends PluginTestCase
         $this->assertNotEmpty($response->headers->getCookies());
     }
 
-    protected function handle(Request $request, string $content = '<p>Page</p>'): Response
+    public function testImageOfVisitorWithCookieKeepsIt(): void
     {
-        return (new DropGuestSessionCookie())->handle($request, function () use ($content) {
-            $response = new Response($content, 200, ['Content-Type' => 'text/html; charset=UTF-8']);
+        $request = Request::create('/resize/photo.jpg', 'GET', [], [Config::get('session.cookie') => 'abc']);
+
+        $cookies = $this->handle($request, 'jpeg', 'image/jpeg')->headers->getCookies();
+
+        $this->assertNotEmpty($cookies);
+        $this->assertFalse($cookies[0]->isCleared());
+    }
+
+    public function testAjaxOfVisitorWithCookieKeepsIt(): void
+    {
+        $cookies = [Config::get('session.cookie') => 'abc'];
+        $request = Request::create('/', 'POST', [], $cookies, [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+
+        $cookies = $this->handle($request)->headers->getCookies();
+
+        $this->assertNotEmpty($cookies);
+        $this->assertFalse($cookies[0]->isCleared());
+    }
+
+    public function testAjaxThatStoredNothingDropsTheCookieButStaysPrivate(): void
+    {
+        $request = Request::create('/', 'POST', [], [], [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+        $response = $this->handle($request);
+
+        $this->assertEmpty($response->headers->getCookies());
+        $this->assertStringNotContainsString('public', (string) $response->headers->get('Cache-Control'));
+    }
+
+    public function testAjaxThatFlashedAMessageKeepsItsCookie(): void
+    {
+        Session::put('_flash_oc', ['success' => ['Sent']]);
+
+        $request = Request::create('/', 'POST', [], [], [], ['HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest']);
+
+        $this->assertNotEmpty($this->handle($request)->headers->getCookies());
+    }
+
+    public function testIgnoredSessionKeysAreConfigurable(): void
+    {
+        Config::set('initbiz.initdry::ignored_session_keys', ['_token', 'theme_preview']);
+        Session::put('theme_preview', true);
+
+        $this->assertEmpty($this->handle(Request::create('/'))->headers->getCookies());
+    }
+
+    protected function handle(Request $request, string $content = '<p>Page</p>', string $type = 'text/html'): Response
+    {
+        return (new DropGuestSessionCookie())->handle($request, function () use ($content, $type) {
+            $response = new Response($content, 200, ['Content-Type' => $type . '; charset=UTF-8']);
             $response->headers->setCookie(new Cookie(Config::get('session.cookie'), 'new-session'));
 
             return $response;
