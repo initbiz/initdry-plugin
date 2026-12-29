@@ -75,3 +75,5 @@
     - "No session cookie on pages of visitors without a session (INITDRY_DROP_GUEST_COOKIE)"
 1.19.0:
     - "No session cookie on AJAX that stores nothing or on pages after the session got empty"
+1.19.1:
+    - "Only 200 responses without no-store are public for a CDN"

@@ -141,10 +141,24 @@ class DropGuestSessionCookie
             Config::get('session.domain')
         );
 
-        if (!$request->ajax()) {
+        if ($this->isCacheable($request, $response)) {
             $maxAge = Config::get('initbiz.initdry::guest_max_age');
             $response->headers->set('Cache-Control', 'public, max-age=0, s-maxage=' . $maxAge);
         }
+    }
+
+    /**
+     * Whether a CDN may cache the response: not AJAX, not an error or a redirect, not marked `no-store`
+     *
+     * @param Request $request
+     * @param Response $response
+     * @return bool
+     */
+    protected function isCacheable(Request $request, Response $response): bool
+    {
+        return !$request->ajax()
+            && $response->getStatusCode() === 200
+            && !$response->headers->hasCacheControlDirective('no-store');
     }
 
     /**
