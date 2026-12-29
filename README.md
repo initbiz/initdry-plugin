@@ -90,7 +90,8 @@ every response. InitDry leaves it out where the session isn't needed:
 - a visitor gets the session cookie only when something is saved in their session (a flash
   message, a cart), the page has a form with the CSRF token or a form is sent without AJAX;
 - pages without the cookie can be cached for `INITDRY_GUEST_MAX_AGE` seconds (600 by default);
-- errors, redirects and responses with `Cache-Control: no-store` are never made cacheable;
+- errors, redirects, responses with `Cache-Control: no-store` and pages of logged in backend
+  users are never made cacheable;
 - when the session is empty again, the cookie is removed on the visitor's next page;
 - `redirect()->back()` still works, through the `Referer` header.
 

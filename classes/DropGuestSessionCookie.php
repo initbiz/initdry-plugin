@@ -8,6 +8,7 @@ use Arr;
 use Config;
 use Closure;
 use Session;
+use BackendAuth;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -148,7 +149,8 @@ class DropGuestSessionCookie
     }
 
     /**
-     * Whether a CDN may cache the response: not AJAX, not an error or a redirect, not marked `no-store`
+     * Whether a CDN may cache the response: not AJAX, not an error or a redirect, not marked `no-store`,
+     * not seen by a backend user (remembered ones come without the session cookie)
      *
      * @param Request $request
      * @param Response $response
@@ -158,7 +160,8 @@ class DropGuestSessionCookie
     {
         return !$request->ajax()
             && $response->getStatusCode() === 200
-            && !$response->headers->hasCacheControlDirective('no-store');
+            && !$response->headers->hasCacheControlDirective('no-store')
+            && !BackendAuth::check();
     }
 
     /**
